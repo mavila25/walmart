@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Protocolo Alerta Amber — Guía del Agente</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Walmart brand */
+    --wm-blue: #0071CE;
+    --wm-blue-dark: #004F93;
+    --wm-yellow: #FFC220;
+    --wm-yellow-dim: rgba(255,194,32,0.15);
+    --wm-yellow-border: rgba(255,194,32,0.4);
+    --wm-blue-dim: rgba(0,113,206,0.09);
+    --wm-blue-border: rgba(0,113,206,0.22);
+
+    /* Semantic aliases */
+    --amber: var(--wm-yellow);
+    --amber-light: #FFD966;
+    --amber-dim: var(--wm-yellow-dim);
+    --amber-border: var(--wm-yellow-border);
+    --red: #C5221F;
+    --red-dim: rgba(197,34,31,0.08);
+    --green: #1E8E3E;
+    --green-dim: rgba(30,142,62,0.10);
+    --blue: var(--wm-blue);
+    --blue-dim: var(--wm-blue-dim);
+
+    /* Light surfaces */
+    --bg: #EFF3F8;
+    --surface: #FFFFFF;
+    --surface2: #E6EDF5;
+    --border: rgba(0,80,160,0.10);
+    --border-strong: rgba(0,80,160,0.18);
+    --text: #0A1929;
+    --text-secondary: #3D5A7A;
+    --text-muted: #8FA8C8;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--wm-blue);
+    border-bottom: none;
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .alert-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--wm-yellow);
+    color: #0A1929;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    padding: 5px 12px;
+    border-radius: 4px;
+    animation: flash-badge 2s ease-in-out infinite;
+  }
+
+  @keyframes flash-badge {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  .alert-badge .dot {
+    width: 7px; height: 7px;
+    background: #000;
+    border-radius: 50%;
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .topbar-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .topbar-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+  }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    min-height: calc(100vh - 56px);
+  }
+
+  /* LEFT NAV */
+  .sidenav {
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    position: sticky;
+    top: 56px;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    background: var(--surface);
+  }
+
+  .sidenav-section {
+    padding: 0 20px;
+    margin-bottom: 28px;
+  }
+
+  .sidenav-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: background 0.15s, color 0.15s;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    font-family: var(--sans);
+  }
+
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+
+  .nav-item.active {
+    background: var(--wm-blue-dim);
+    color: var(--wm-blue);
+    border: 1px solid var(--wm-blue-border);
+  }
+
+  .nav-step-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    width: 20px; height: 20px;
+    border-radius: 4px;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+
+  .nav-item.active .nav-step-num {
+    background: var(--wm-blue);
+    color: #fff;
+  }
+
+  .nav-item.done .nav-step-num {
+    background: var(--green);
+    color: #fff;
+  }
+
+  .nav-item.done { color: var(--green); }
+
+  /* MAIN */
+  .main {
+    padding: 40px 48px;
+    max-width: 760px;
+  }
+
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phase-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    background: var(--wm-blue-dim);
+    border: 1px solid var(--wm-blue-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .phase-meta { flex: 1; }
+
+  .phase-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--wm-blue);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .phase-title {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /* STEP CARD */
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,80,160,0.06);
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .step-num-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--wm-blue);
+    color: #fff;
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .step-title {
+    font-size: 14px;
+    font-weight: 600;
+    flex: 1;
+  }
+
+  .step-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.06em;
+  }
+
+  .tag-script { background: var(--blue-dim); color: var(--blue); }
+  .tag-action { background: var(--amber-dim); color: var(--amber); }
+  .tag-critical { background: var(--red-dim); color: var(--red); }
+  .tag-check { background: var(--green-dim); color: var(--green); }
+
+  .step-body { padding: 20px; }
+
+  /* SCRIPT BOX */
+  .script-box {
+    background: #F0F7FF;
+    border: 1px solid rgba(0,113,206,0.20);
+    border-left: 3px solid var(--wm-blue);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+
+  .script-box::before {
+    content: 'DECIR TEXTUALMENTE';
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    color: var(--wm-blue);
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .script-text {
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text);
+    font-style: italic;
+  }
+
+  .script-text strong {
+    font-style: normal;
+    color: var(--wm-blue-dark);
+    font-weight: 600;
+  }
+
+  /* ACTION BOX */
+  .action-box {
+    background: var(--wm-blue-dim);
+    border: 1px solid var(--wm-blue-border);
+    border-left: 3px solid var(--wm-blue);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .action-box::before {
+    content: 'ACCIÓN DEL AGENTE';
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    color: var(--wm-blue);
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  /* CRITICAL BOX */
+  .critical-box {
+    background: var(--red-dim);
+    border: 1px solid rgba(255,59,48,0.25);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .critical-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  .critical-text {
+    font-size: 13px;
+    color: var(--red);
+    line-height: 1.6;
+  }
+
+  /* CHECKLIST */
+  .checklist {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .check-box {
+    width: 18px; height: 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    background: var(--surface2);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+
+  .check-box:hover { border-color: var(--wm-blue); }
+  .check-box.checked { background: var(--wm-blue); border-color: var(--wm-blue); color: #fff; }
+
+  .info-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .info-field {
+    flex: 1;
+    min-width: 160px;
+    background: var(--surface2);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+
+  .info-field-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .info-field-value {
+    font-size: 13px;
+    color: var(--wm-blue);
+    font-weight: 500;
+    font-family: var(--mono);
+  }
+
+  /* RIGHT PANEL */
+  .rightpanel {
+    border-left: 1px solid var(--border);
+    padding: 28px 24px;
+    position: sticky;
+    top: 56px;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    background: var(--surface);
+  }
+
+  .panel-block {
+    margin-bottom: 28px;
+  }
+
+  .panel-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .timer-display {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: 600;
+    color: var(--wm-blue);
+    letter-spacing: 0.04em;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .timer-label {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .timer-btn {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface2);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    letter-spacing: 0.06em;
+  }
+
+  .btn:hover { background: var(--surface); color: var(--text); }
+
+  .btn-start {
+    background: var(--wm-blue);
+    color: #fff;
+    border-color: var(--wm-blue);
+    font-weight: 600;
+  }
+
+  .btn-start:hover { background: var(--wm-blue-dark); border-color: var(--wm-blue-dark); }
+
+  .quick-data {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .quick-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+  }
+
+  .quick-key {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .quick-val {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .quick-val.pending {
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .escalation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .esc-item {
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .esc-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .esc-dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .esc-dot.amber { background: var(--amber); }
+  .esc-dot.green { background: var(--green); }
+
+  .esc-info { flex: 1; }
+  .esc-name { font-size: 12px; font-weight: 500; }
+  .esc-num { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+
+  /* SECTION DIVIDER */
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 28px 0 20px;
+  }
+
+  .divider-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* PROGRESS BAR */
+  .progress-wrap {
+    margin-bottom: 20px;
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--surface2);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--amber);
+    border-radius: 2px;
+    width: 30%;
+    transition: width 0.4s ease;
+  }
+
+  .progress-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--wm-blue);
+    margin-bottom: 16px;
+  }
+
+  /* PHASE TABS */
+  .phase-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .phase-tab {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.06em;
+  }
+
+  .phase-tab:hover { border-color: var(--wm-blue-border); color: var(--wm-blue); }
+  .phase-tab.active { background: var(--wm-blue); color: #fff; border-color: var(--wm-blue); font-weight: 600; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 220px 1fr; }
+    .rightpanel { display: none; }
+  }
+
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidenav { display: none; }
+    .main { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <!-- Walmart spark icon -->
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 4.5C16.83 4.5 17.5 5.17 17.5 6V10C17.5 10.83 16.83 11.5 16 11.5C15.17 11.5 14.5 10.83 14.5 10V6C14.5 5.17 15.17 4.5 16 4.5Z" fill="#FFC220"/>
+      <path d="M16 20.5C16.83 20.5 17.5 21.17 17.5 22V26C17.5 26.83 16.83 27.5 16 27.5C15.17 27.5 14.5 26.83 14.5 26V22C14.5 21.17 15.17 20.5 16 20.5Z" fill="#FFC220"/>
+      <path d="M27.5 16C27.5 16.83 26.83 17.5 26 17.5H22C21.17 17.5 20.5 16.83 20.5 16C20.5 15.17 21.17 14.5 22 14.5H26C26.83 14.5 27.5 15.17 27.5 16Z" fill="#FFC220"/>
+      <path d="M11.5 16C11.5 16.83 10.83 17.5 10 17.5H6C5.17 17.5 4.5 16.83 4.5 16C4.5 15.17 5.17 14.5 6 14.5H10C10.83 14.5 11.5 15.17 11.5 16Z" fill="#FFC220"/>
+      <path d="M23.36 8.64C23.94 9.22 23.94 10.17 23.36 10.75L20.54 13.57C19.96 14.15 19.01 14.15 18.43 13.57C17.85 12.99 17.85 12.04 18.43 11.46L21.25 8.64C21.83 8.06 22.78 8.06 23.36 8.64Z" fill="#FFC220"/>
+      <path d="M11.46 18.43C12.04 19.01 12.04 19.96 11.46 20.54L8.64 23.36C8.06 23.94 7.11 23.94 6.53 23.36C5.95 22.78 5.95 21.83 6.53 21.25L9.35 18.43C9.93 17.85 10.88 17.85 11.46 18.43Z" fill="#FFC220"/>
+      <path d="M23.36 23.36C22.78 23.94 21.83 23.94 21.25 23.36L18.43 20.54C17.85 19.96 17.85 19.01 18.43 18.43C19.01 17.85 19.96 17.85 20.54 18.43L23.36 21.25C23.94 21.83 23.94 22.78 23.36 23.36Z" fill="#FFC220"/>
+      <path d="M8.64 8.64C9.22 8.06 10.17 8.06 10.75 8.64L13.57 11.46C14.15 12.04 14.15 12.99 13.57 13.57C12.99 14.15 12.04 14.15 11.46 13.57L8.64 10.75C8.06 10.17 8.06 9.22 8.64 8.64Z" fill="#FFC220"/>
+    </svg>
+    <div class="alert-badge">
+      <span class="dot"></span>
+      ALERTA AMBER ACTIVA
+    </div>
+    <span class="topbar-title">Central de Alarmas · Walmart México</span>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-meta">Protocolo v2.1</span>
+    <span class="topbar-meta" id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT NAV -->
+  <nav class="sidenav">
+    <div class="sidenav-section">
+      <div class="sidenav-label">Fases del protocolo</div>
+      <button class="nav-item active" onclick="showPhase(0)">
+        <span class="nav-step-num">1</span>
+        Recepción del reporte
+      </button>
+      <button class="nav-item" onclick="showPhase(1)">
+        <span class="nav-step-num">2</span>
+        Recopilación de datos
+      </button>
+      <button class="nav-item" onclick="showPhase(2)">
+        <span class="nav-step-num">3</span>
+        Activación de protocolo
+      </button>
+      <button class="nav-item" onclick="showPhase(3)">
+        <span class="nav-step-num">4</span>
+        Contacto con autoridades
+      </button>
+      <button class="nav-item" onclick="showPhase(4)">
+        <span class="nav-step-num">5</span>
+        Cierre y registro
+      </button>
+    </div>
+
+    <div class="sidenav-section">
+      <div class="sidenav-label">Referencia rápida</div>
+      <button class="nav-item" onclick="showPhase(5)">
+        <span class="nav-step-num" style="background:var(--red-dim);color:var(--red)">!</span>
+        Frases prohibidas
+      </button>
+      <button class="nav-item" onclick="showPhase(6)">
+        <span class="nav-step-num">?</span>
+        Preguntas frecuentes
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- PHASE TABS mobile/overview -->
+    <div class="phase-tabs">
+      <button class="phase-tab active" onclick="showPhase(0)">1. Recepción</button>
+      <button class="phase-tab" onclick="showPhase(1)">2. Datos</button>
+      <button class="phase-tab" onclick="showPhase(2)">3. Activación</button>
+      <button class="phase-tab" onclick="showPhase(3)">4. Autoridades</button>
+      <button class="phase-tab" onclick="showPhase(4)">5. Cierre</button>
+      <button class="phase-tab" onclick="showPhase(5)" style="border-color:rgba(197,34,31,0.25);color:var(--red)">Prohibido</button>
+    </div>
+
+    <!-- PHASE 0: RECEPCIÓN -->
+    <div class="phase" id="phase-0">
+      <div class="phase-header">
+        <div class="phase-icon">📞</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Fase 01 · Recepción</div>
+          <div class="phase-title">Recibir y confirmar el reporte</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">01</span>
+          <span class="step-title">Saludo y apertura de caso</span>
+          <span class="step-tag tag-script">Script</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Central de Alarmas Walmart, le habla <strong>[tu nombre]</strong>. ¿En qué le puedo ayudar?"
+            </div>
+          </div>
+          <div class="action-box">
+            Abrir formulario de incidente en sistema. Seleccionar tipo: <strong>ALERTA AMBER</strong>. Anotar hora exacta de recepción.
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">02</span>
+          <span class="step-title">Confirmar que es una Alerta Amber</span>
+          <span class="step-tag tag-script">Script</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Entiendo que está reportando la desaparición o sustracción de un menor dentro o cerca de la tienda. ¿Es correcto?"
+            </div>
+          </div>
+          <div class="critical-box">
+            <span class="critical-icon">⚠️</span>
+            <div class="critical-text">No minimizar ni cuestionar la veracidad del reporte. Tratar como real hasta que se descarte. Cada segundo cuenta.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">03</span>
+          <span class="step-title">Tranquilizar al reportante</span>
+          <span class="step-tag tag-script">Script</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Estamos activando el protocolo de Alerta Amber ahora mismo. Voy a necesitar que me proporcione algunos datos para coordinar la búsqueda. Por favor mantenga la calma y responda mis preguntas lo más rápido posible."
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 1: DATOS -->
+    <div class="phase" id="phase-1" style="display:none">
+      <div class="phase-header">
+        <div class="phase-icon">📋</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Fase 02 · Recopilación</div>
+          <div class="phase-title">Obtener datos del menor y del incidente</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">04</span>
+          <span class="step-title">Datos del menor</span>
+          <span class="step-tag tag-action">Recopilar</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Necesito que me diga: ¿cuál es el nombre del menor, aproximadamente cuántos años tiene, cómo está vestido, y cuál es su descripción física?"
+            </div>
+          </div>
+          <div class="info-row">
+            <div class="info-field">
+              <div class="info-field-label">Nombre</div>
+              <div class="info-field-value">_ _ _ _ _ _ _ _ _</div>
+            </div>
+            <div class="info-field">
+              <div class="info-field-label">Edad aprox.</div>
+              <div class="info-field-value">_ _ años</div>
+            </div>
+          </div>
+          <div class="info-row">
+            <div class="info-field">
+              <div class="info-field-label">Vestimenta</div>
+              <div class="info-field-value">_ _ _ _ _ _ _ _ _</div>
+            </div>
+            <div class="info-field">
+              <div class="info-field-label">Descripción física</div>
+              <div class="info-field-value">_ _ _ _ _ _ _ _ _</div>
+            </div>
+          </div>
+          <ul class="checklist" id="checklist-datos">
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Nombre del menor capturado</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Edad o rango de edad confirmado</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Descripción de vestimenta registrada</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Descripción física anotada</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">05</span>
+          <span class="step-title">Datos del incidente</span>
+          <span class="step-tag tag-action">Recopilar</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "¿Dónde fue la última vez que se vio al menor? ¿Hace cuánto tiempo aproximadamente? ¿Hay algún sospechoso o persona que se haya llevado al niño?"
+            </div>
+          </div>
+          <ul class="checklist">
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Última ubicación conocida dentro de tienda</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Tiempo transcurrido desde la última vez que se vio</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Descripción de posible sustractor (si aplica)</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Número de tienda y nombre del reportante</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">06</span>
+          <span class="step-title">Instrucción inmediata al reportante</span>
+          <span class="step-tag tag-critical">Crítico</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Mientras proceso su reporte, necesito que <strong>cubran todas las salidas de la tienda ahora mismo</strong>. No permitan que nadie con un menor salga sin ser revisado. Avisen al gerente de turno de inmediato. No hagan anuncios por altavoz todavía — espere mis instrucciones."
+            </div>
+          </div>
+          <div class="critical-box">
+            <span class="critical-icon">🚫</span>
+            <div class="critical-text">NO autorizar anuncios por altavoz sin coordinación con autoridades. Puede alertar al sustractor y facilitar la huida.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 2: ACTIVACIÓN -->
+    <div class="phase" id="phase-2" style="display:none">
+      <div class="phase-header">
+        <div class="phase-icon">🚨</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Fase 03 · Activación</div>
+          <div class="phase-title">Activar protocolo interno de la tienda</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">07</span>
+          <span class="step-title">Notificar al gerente de tienda</span>
+          <span class="step-tag tag-action">Acción</span>
+        </div>
+        <div class="step-body">
+          <div class="action-box">
+            Contactar al gerente de turno de la tienda afectada. Confirmar que está al tanto del incidente y que tiene control de las salidas.
+          </div>
+          <div class="script-box">
+            <div class="script-text">
+              "Gerente, le habla la Central de Alarmas. Tenemos un reporte de Alerta Amber en su tienda. Confirme que las salidas están bloqueadas y que el personal de seguridad está en posición."
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">08</span>
+          <span class="step-title">Verificar cámaras de seguridad</span>
+          <span class="step-tag tag-action">Acción</span>
+        </div>
+        <div class="step-body">
+          <div class="action-box">
+            Solicitar al área de CCTV de la tienda que localicen al menor en cámaras desde el último punto conocido. Pedir que graben y resguarden el material.
+          </div>
+          <div class="script-box">
+            <div class="script-text">
+              "Necesito que su equipo de videovigilancia revise las cámaras de la zona <strong>[última ubicación conocida]</strong> desde las <strong>[hora del incidente]</strong>. Resguarden todo el material — las autoridades lo van a solicitar."
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">09</span>
+          <span class="step-title">Poner al reportante en espera</span>
+          <span class="step-tag tag-action">Acción</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Voy a ponerle en espera brevemente para contactar a las autoridades. No cuelgue, regreso con usted en un momento."
+            </div>
+          </div>
+          <div class="action-box">
+            Colocar llamada en HOLD. Proceder a marcar al 911. No dejar al reportante más de 3 minutos en espera sin actualización.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 3: AUTORIDADES -->
+    <div class="phase" id="phase-3" style="display:none">
+      <div class="phase-header">
+        <div class="phase-icon">🚔</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Fase 04 · Autoridades</div>
+          <div class="phase-title">Contactar al 911 y fusionar llamada</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">10</span>
+          <span class="step-title">Llamada saliente al 911</span>
+          <span class="step-tag tag-critical">Crítico</span>
+        </div>
+        <div class="step-body">
+          <div class="action-box">
+            Marcar al 911. Al conectar con el operador, comunicar de inmediato el tipo de incidente.
+          </div>
+          <div class="script-box">
+            <div class="script-text">
+              "Buenas [tardes/noches], le habla la Central de Alarmas de Walmart México. Estamos reportando una posible sustracción de menor en la tienda ubicada en <strong>[dirección de tienda]</strong>. Menor de aproximadamente <strong>[edad]</strong> años, <strong>[descripción]</strong>, último punto conocido <strong>[ubicación en tienda]</strong> hace aproximadamente <strong>[tiempo]</strong> minutos."
+            </div>
+          </div>
+          <ul class="checklist">
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Dirección exacta de la tienda comunicada</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Descripción del menor transmitida</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Datos del posible sustractor comunicados (si los hay)</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Número de contacto de gerente de tienda proporcionado</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">11</span>
+          <span class="step-title">Fusionar la llamada</span>
+          <span class="step-tag tag-action">Acción</span>
+        </div>
+        <div class="step-body">
+          <div class="action-box">
+            Una vez que el operador del 911 esté listo, fusionar ambas llamadas para conectar directamente al reportante con la policía. Permanecer en línea como monitor.
+          </div>
+          <div class="script-box">
+            <div class="script-text">
+              "Voy a conectarle ahora con la persona que realizó el reporte directamente desde la tienda para que pueda obtener información de primera mano."
+            </div>
+          </div>
+          <div class="critical-box">
+            <span class="critical-icon">⚠️</span>
+            <div class="critical-text">No abandonar la llamada al fusionar. Permanecer como monitor silencioso e intervenir solo si hay confusión o se pierde la línea.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">12</span>
+          <span class="step-title">Coordinación con autoridades en sitio</span>
+          <span class="step-tag tag-script">Script</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Oficial, en cuanto lleguen a la tienda, el gerente de turno es su punto de contacto. Ya tiene instrucciones de tener las salidas bloqueadas y el material de CCTV resguardado para su revisión."
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 4: CIERRE -->
+    <div class="phase" id="phase-4" style="display:none">
+      <div class="phase-header">
+        <div class="phase-icon">📁</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Fase 05 · Cierre</div>
+          <div class="phase-title">Registro del incidente y seguimiento</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">13</span>
+          <span class="step-title">Registrar el expediente completo</span>
+          <span class="step-tag tag-action">Acción</span>
+        </div>
+        <div class="step-body">
+          <ul class="checklist">
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Hora de recepción del reporte registrada</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Datos completos del menor en expediente</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Número de reporte del 911 anotado</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Nombre del oficial o unidad asignada</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Estado de resolución (menor localizado / en búsqueda)</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Grabación de llamada marcada para resguardo</li>
+            <li><span class="check-box" onclick="toggleCheck(this)"></span> Notificación a supervisor de turno enviada</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-header">
+          <span class="step-num-badge">14</span>
+          <span class="step-title">Cierre con el reportante</span>
+          <span class="step-tag tag-script">Script</span>
+        </div>
+        <div class="step-body">
+          <div class="script-box">
+            <div class="script-text">
+              "Las autoridades ya están en camino. Por favor mantenga el protocolo de salidas bloqueadas hasta que la policía indique lo contrario. Si hay algún cambio en la situación, comuníquese de inmediato a este mismo número. El número de folio de su reporte es <strong>[número de caso]</strong>."
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 5: PROHIBIDO -->
+    <div class="phase" id="phase-5" style="display:none">
+      <div class="phase-header">
+        <div class="phase-icon">🚫</div>
+        <div class="phase-meta">
+          <div class="phase-tag">Referencia · Crítico</div>
+          <div class="phase-title">Frases y acciones prohibidas</div>
+        </div>
+      </div>
+
+      <div class="step-card" style="border-color:rgba(255,59,48,0.2)">
+        <div class="step-header" style="border-color:rgba(255,59,48,0.15)">
+          <span class="step-num-badge" style="background:var(--red-dim);color:var(--red)">!</span>
+          <span class="step-title">Nunca decir estas frases</span>
+          <span class="step-tag tag-critical">Prohibido</span>
+        </div>
+        <div class="step-body">
+          <ul class="checklist">
+            <li>
+              <span style="color:var(--red);font-size:16px;flex-shrink:0">✕</span>
+              <div><strong style="color:var(--red)">"Seguramente se perdió, tranquilo."</strong><br><span style="font-size:13px;color:var(--text-muted)">Nunca minimizar el incidente antes de confirmarlo.</span></div>
+            </li>
+            <li>
+              <span style="color:var(--red);font-size:16px;flex-shrink:0">✕</span>
+              <div><strong style="color:var(--red)">"¿Está seguro de que no está con alguien de su familia?"</strong><br><span style="font-size:13px;color:var(--text-muted)">No cuestionar al reportante. Activar protocolo y verificar después.</span></div>
+            </li>
+            <li>
+              <span style="color:var(--red);font-size:16px;flex-shrink:0">✕</span>
+              <div><strong style="color:var(--red)">"Ahorita le marco cuando tenga más tiempo."</strong><br><span style="font-size:13px;color:var(--text-muted)">Una Alerta Amber es prioridad máxima. Interrumpe cualquier otra tarea.</span></div>
+            </li>
+            <li>
+              <span style="color:var(--red);font-size:16px;flex-shrink:0">✕</span>
+              <div><strong style="color:var(--red)">"Hagan un anuncio por altavoz."</strong><br><span style="font-size:13px;color:var(--text-muted)">Puede alertar al sustractor. Solo con autorización de la policía.</span></div>
+            </li>
+            <li>
+              <span style="color:var(--red);font-size:16px;flex-shrink:0">✕</span>
+              <div><strong style="color:var(--red)">"No puedo ayudarle, llame al 911 usted mismo."</strong><br><span style="font-size:13px;color:var(--text-muted)">La central gestiona el contacto con autoridades. Nunca derivar sin acompañar.</span></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="rightpanel">
+
+    <div class="panel-block">
+      <div class="panel-label">Cronómetro de incidente</div>
+      <div class="timer-display" id="timer">00:00</div>
+      <div class="timer-label">desde apertura del caso</div>
+      <div class="timer-btn">
+        <button class="btn btn-start" onclick="startTimer()">INICIAR</button>
+        <button class="btn" onclick="resetTimer()">RESET</button>
+      </div>
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-label">Datos del caso activo</div>
+      <div class="quick-data">
+        <div class="quick-row">
+          <span class="quick-key">Tienda</span>
+          <span class="quick-val pending">— pendiente —</span>
+        </div>
+        <div class="quick-row">
+          <span class="quick-key">Tipo</span>
+          <span class="quick-val" style="color:var(--wm-blue);font-weight:600">ALERTA AMBER</span>
+        </div>
+        <div class="quick-row">
+          <span class="quick-key">Fase actual</span>
+          <span class="quick-val" id="current-phase-label">Recepción</span>
+        </div>
+        <div class="quick-row">
+          <span class="quick-key">911 contactado</span>
+          <span class="quick-val pending" id="status-911">No</span>
+        </div>
+        <div class="quick-row">
+          <span class="quick-key">Llamada fusionada</span>
+          <span class="quick-val pending" id="status-merge">No</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-label">Números de emergencia</div>
+      <div class="escalation-list">
+        <div class="esc-item">
+          <div class="esc-dot red"></div>
+          <div class="esc-info">
+            <div class="esc-name">Policía / Emergencias</div>
+            <div class="esc-num">911</div>
+          </div>
+        </div>
+        <div class="esc-item">
+          <div class="esc-dot amber"></div>
+          <div class="esc-info">
+            <div class="esc-name">Locatel CDMX</div>
+            <div class="esc-num">55 5658-1111</div>
+          </div>
+        </div>
+        <div class="esc-item">
+          <div class="esc-dot green"></div>
+          <div class="esc-info">
+            <div class="esc-name">Supervisor de turno</div>
+            <div class="esc-num">Ext. 4400</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<script>
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString('es-MX', { hour12: false });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // Timer
+  let timerInterval = null;
+  let timerSeconds = 0;
+
+  function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const s = String(timerSeconds % 60).padStart(2, '0');
+      document.getElementById('timer').textContent = `${m}:${s}`;
+      if (timerSeconds > 180) {
+        document.getElementById('timer').style.color = 'var(--red)';
+      }
+    }, 1000);
+  }
+
+  function resetTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerSeconds = 0;
+    document.getElementById('timer').textContent = '00:00';
+    document.getElementById('timer').style.color = 'var(--amber)';
+  }
+
+  // Phase navigation
+  const phaseLabels = ['Recepción', 'Recopilación', 'Activación', 'Autoridades', 'Cierre', 'Prohibido'];
+
+  function showPhase(idx) {
+    document.querySelectorAll('.phase').forEach(p => p.style.display = 'none');
+    document.querySelectorAll('.phase-tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.nav-item').forEach((n, i) => n.classList.toggle('active', i === idx));
+    const ph = document.getElementById('phase-' + idx);
+    if (ph) ph.style.display = 'block';
+
+    const label = document.getElementById('current-phase-label');
+    if (label && phaseLabels[idx]) label.textContent = phaseLabels[idx];
+
+    if (idx >= 3) {
+      document.getElementById('status-911').textContent = 'Sí';
+      document.getElementById('status-911').style.color = 'var(--wm-blue)';
+      document.getElementById('status-911').classList.remove('pending');
+    }
+    if (idx >= 3) {
+      document.getElementById('status-merge').textContent = 'Sí';
+      document.getElementById('status-merge').style.color = 'var(--wm-blue)';
+      document.getElementById('status-merge').classList.remove('pending');
+    }
+  }
+
+  // Checklist
+  function toggleCheck(el) {
+    el.classList.toggle('checked');
+    el.textContent = el.classList.contains('checked') ? '✓' : '';
+  }
+</script>
+
+</body>
+</html>
